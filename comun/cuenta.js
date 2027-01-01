@@ -1,6 +1,6 @@
 'use strict';
 // ===== CUENTA: correo y contraseña, partidos jugados y estadísticas, para todos los juegos =====
-// Lo cargan la portada (index.html) y los juegos, siempre desde aquí: en la web, /super-slop/comun/cuenta.js. Sin CFG.url no hace nada.
+// Lo cargan la portada (index.html) y los juegos, siempre desde aquí: en la web, /super-slop-games/comun/cuenta.js. Sin CFG.url no hace nada.
 // Las cuentas viven en comun/servidor/ (Cloudflare), porque GitHub Pages no guarda datos. La contraseña no sale del navegador: se manda una llave derivada de ella.
 // La sesión no caduca: se queda en este navegador hasta pulsar «Cerrar sesión».
 globalThis.Cuenta = (() => {
