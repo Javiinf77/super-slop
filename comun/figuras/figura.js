@@ -1,0 +1,25 @@
+// Figura: pinta en un <canvas> cuadrado un personaje horneado (figuras/<id>.js) con sus materiales normales. Solo necesita three.js.
+// const f = await Figura.crea(canvas, FIGURAS.tenis, { p, m, f }); f.pinta(fase) con fase de 0 a 1, en bucle. Entre clave y clave interpola: va a los hercios de la pantalla.
+const Figura = (() => {
+  'use strict'; const T = THREE, de = (b, K) => new K(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer);
+  const imagen = (u, color) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const t = new T.Texture(i); t.flipY = false; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; ok(t); }; i.onerror = no; i.src = u; });
+  async function crea(lienzo, D, cam) {
+    const r = new T.WebGLRenderer({ canvas: lienzo, alpha: true, antialias: true, powerPreference: 'high-performance' }); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    const color = new Set(D.gr.map(g => g[3])), tx = await Promise.all(D.tex.map((u, i) => imagen(u, color.has(i)))), ge = new T.BufferGeometry();
+    ge.setAttribute('position', new T.BufferAttribute(Float32Array.from(de(D.pos, Int16Array), v => v / 1e4), 3)); ge.setAttribute('normal', new T.BufferAttribute(de(D.nor, Int8Array), 4, true)); ge.setAttribute('uv', new T.BufferAttribute(de(D.uv, Float32Array), 2)); ge.setAttribute('skinIndex', new T.BufferAttribute(de(D.ji, Uint8Array), 4)); ge.setAttribute('skinWeight', new T.BufferAttribute(de(D.jw, Uint8Array), 4, true)); ge.setIndex(new T.BufferAttribute(de(D.idx, Uint16Array), 1));
+    // los mismos materiales que en el partido: textura, relieve y brillo de cada zona, sin barniz
+    const mats = D.gr.map(([a, n, t, c, re, br, tinte], i) => { ge.addGroup(a, n, i); const fino = /pelo|pestana|cuerdas|otro|liso|cara/.test(t), m = new T.MeshPhongMaterial({ map: tx[c] || null, color: tinte ? '#' + tinte : 0xffffff, side: fino ? T.DoubleSide : T.FrontSide, shininess: { ojo: 90, raqueta: 45, piel: 22, cara: 22, pala: 40, balon: 30 }[t] || 12, specular: { ojo: 0x777777, cuerdas: 0, pestana: 0, ropa: 0x111111, otro: 0x0c0c0c, piel: 0x2c2826, pelo: 0x2a2a2a, liso: 0x0e0e0e, cara: 0x1c1a18, pala: 0x333333, balon: 0x333333 }[t] ?? 0x444444 });
+      if (re >= 0) { m.normalMap = tx[re]; m.normalScale.set(1, D.zurdo ? -1 : 1); } if (br >= 0) m.specularMap = tx[br]; if (/^(pelo|otro|liso|cara)$/.test(t)) m.alphaTest = .42; if (t === 'pestana' || t === 'cuerdas') { m.transparent = true; m.depthWrite = false; m.alphaTest = .05; } return m; });
+    const me = new T.SkinnedMesh(ge, mats), S = new T.Scene(), es = new T.Skeleton(Array.from({ length: D.nb }, () => new T.Bone()), Array.from({ length: D.nb }, () => new T.Matrix4())); es.update = () => {}; me.bindMode = 'detached'; me.bind(es, new T.Matrix4()); me.scale.fromArray(D.esc); me.frustumCulled = false; me.castShadow = me.receiveShadow = true; S.add(me);
+    // luz de pista: sol alto a un lado, cielo, rebote de la tierra batida y un contraluz que lo despega del fondo
+    const sol = new T.DirectionalLight(0xfff1dc, 2.7); sol.position.set(-3.2, 5.5, 4.5); sol.target.position.set(0, 1, 0); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 2, far: 13 }); sol.shadow.normalBias = .012; sol.shadow.bias = -.0004; sol.shadow.radius = 3;
+    const contra = new T.DirectionalLight(0xffffff, 1.7); contra.position.set(3.5, 3.5, -4.5); S.add(sol, sol.target, contra, new T.HemisphereLight(0xe6efff, cam.suelo ?? 0xc48a68, 1.5));
+    const K = new T.PerspectiveCamera(cam.f, 1, .1, 50); K.position.set(...cam.p); K.lookAt(...cam.m);
+    const M = de(D.mov, Int16Array), W = D.nb * 12; es.computeBoneTexture(); const B = es.boneMatrices;
+    const pose = fase => { const u = ((fase % 1) + 1) % 1 * D.n, a = Math.min(u | 0, D.n - 1), t = u - a, n = D.n, w = (a + n - 1) % n * W, x = a * W, y = (a + 1) % n * W, z = (a + 2) % n * W, t2 = t * t, t3 = t2 * t, cw = (2 * t2 - t - t3) / 2, cx = (3 * t3 - 5 * t2 + 2) / 2, cy = (4 * t2 + t - 3 * t3) / 2, cz = (t3 - t2) / 2; // curva suave por cuatro claves: a cámara lenta no se notan
+      for (let b = 0; b < D.nb; b++) for (let k = 0; k < 4; k++) { const o = b * 16 + k * 4, i = b * 12 + k * 3, e = k < 3 ? 16384 : D.et || 8192; for (let j = 0; j < 3; j++) B[o + j] = (M[w + i + j] * cw + M[x + i + j] * cx + M[y + i + j] * cy + M[z + i + j] * cz) / e; B[o + 3] = k === 3 ? 1 : 0; } es.boneTexture.needsUpdate = true; };
+    const f = { tam(px) { r.setPixelRatio(1); r.setSize(px, px, false); }, pinta(fase) { pose(fase); r.render(S, K); }, calienta(fase) { const g = r.getContext(), b = new Uint8Array(4); for (let i = 0; i < 6; i++) { pose(fase + i / 6); r.render(S, K); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } pose(fase); r.render(S, K); } }; // los primeros cuadros son lentos: se gastan antes de enseñarla
+    pose(0); for (const t of tx) r.initTexture(t); await r.compileAsync(S, K); return f;
+  }
+  return { crea };
+})();
